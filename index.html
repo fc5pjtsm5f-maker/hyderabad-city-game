@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hyderabad City Lite</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8fc5e6;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:10px;left:10px;background:#101820d9;color:white;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.45;z-index:2}
+#hint{position:fixed;right:10px;top:10px;background:#101820c9;color:white;padding:8px;border-radius:9px;font-size:11px;z-index:2}
+#pad{position:fixed;bottom:18px;left:16px;display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:5px;z-index:3}
+button{background:#152536c9;color:#fff;border:1px solid #ffffff9c;border-radius:12px;font-size:22px;touch-action:none}
+#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+#look{position:fixed;right:20px;bottom:30px;width:72px;height:72px;border-radius:50%;background:#c66a16e8;font-size:14px;font-weight:bold;z-index:3}
+</style>
+</head>
+<body>
+<div id="hud"><b>HYDERABAD CITY</b><br>Qasimabad · Lite v0.2<br><span id="msg">Explore the neighbourhood</span></div>
+<div id="hint">WASD / arrows<br>Touch controls</div>
+<canvas id="game"></canvas>
+<div id="pad"><button id="up">▲</button><button id="left">◀</button><button id="down">▼</button><button id="right">▶</button></div>
+<button id="look">LOOK</button>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');let W,H,dpr,px=0,pz=0,angle=0,keys={};
+function resize(){dpr=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+for(const [id,k] of [['up','w'],['down','s'],['left','a'],['right','d']]){let b=document.getElementById(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=1};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys[k]=0}
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+document.getElementById('look').onclick=()=>{angle=(angle+Math.PI/2)%(Math.PI*2);document.getElementById('msg').textContent='Looking around Qasimabad'};
+const buildings=[];let seed=19;function rnd(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}
+for(let x=-6;x<=6;x++)for(let z=-6;z<=6;z++){let wx=x*17,wz=z*17;if(Math.abs(wx)<7||Math.abs(wz)<7||Math.abs(wx-34)<6||Math.abs(wz+34)<6)continue;buildings.push({x:wx,z:wz,w:8+rnd()*4,h:5+rnd()*9,d:8+rnd()*4,col:['#e8d8bd','#d8c2a4','#c8d0c7','#d7b998','#b9c6bd'][Math.floor(rnd()*5)]})}
+function project(x,y,z){let dx=x-px,dz=z-pz,ca=Math.cos(angle),sa=Math.sin(angle),rx=dx*ca-dz*sa,rz=dx*sa+dz*ca;if(rz<2)return null;let f=H*.9/(rz+4);return{x:W/2+rx*f,y:H*.54-y*f,s:f}}
+function poly(points,color){ctx.fillStyle=color;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}
+function drawBuilding(b){let pts=[[b.x-b.w/2,0,b.z-b.d/2],[b.x+b.w/2,0,b.z-b.d/2],[b.x+b.w/2,0,b.z+b.d/2],[b.x-b.w/2,0,b.z+b.d/2],[b.x-b.w/2,b.h,b.z-b.d/2],[b.x+b.w/2,b.h,b.z-b.d/2],[b.x+b.w/2,b.h,b.z+b.d/2],[b.x-b.w/2,b.h,b.z+b.d/2]].map(v=>project(...v));if(pts.some(p=>!p))return;poly([pts[0],pts[1],pts[5],pts[4]],b.col);poly([pts[1],pts[2],pts[6],pts[5]],'#a58e76');poly([pts[4],pts[5],pts[6],pts[7]],'#f0dfc4');let win=project(b.x,b.h*.55,b.z-b.d/2-.03);if(win){ctx.fillStyle='#4d6a75';ctx.fillRect(win.x-3*win.s,win.y-5*win.s,6*win.s,10*win.s)}}
+function frame(){let f=performance.now();ctx.clearRect(0,0,W,H);let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#80bce3');sky.addColorStop(.56,'#d9d4b5');sky.addColorStop(.57,'#a99b78');sky.addColorStop(1,'#80745e');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+let step=8;for(let z=120;z>=4;z-=step){let a=project(-110,0,z),b=project(110,0,z);if(a&&b){ctx.strokeStyle='#3a3d3f';ctx.lineWidth=Math.max(2,9*a.s);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+for(let x=-100;x<=100;x+=8){let a=project(x,0,4),b=project(x,0,120);if(a&&b){ctx.strokeStyle='#393d40';ctx.lineWidth=Math.max(2,8*a.s);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}
+let visible=buildings.slice().sort((a,b)=>((b.x-px)**2+(b.z-pz)**2)-((a.x-px)**2+(a.z-pz)**2));visible.forEach(drawBuilding);
+let p=project(0,0,0);if(p){ctx.fillStyle='#245b86';ctx.fillRect(p.x-10,p.y-38,20,33);ctx.fillStyle='#b97850';ctx.beginPath();ctx.arc(p.x,p.y-44,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#20262b';ctx.fillRect(p.x-8,p.y-5,7,17);ctx.fillRect(p.x+2,p.y-5,7,17)}
+let fw=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),turn=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);angle+=turn*.045;px+=Math.sin(angle)*fw*.55;pz+=Math.cos(angle)*fw*.55;requestAnimationFrame(frame)}
+frame();
+</script>
+</body></html>
